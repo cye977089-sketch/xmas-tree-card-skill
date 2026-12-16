@@ -23,7 +23,9 @@ https://<github用户名>.github.io/<名字>-merry-christmas-<祝福语拼音>/
    - `name`：收礼人名字/称呼（如 `Jadiy`、`小明`）
    - `blessing`：祝福语（单行，显示在第二行；用户没给就默认 `圣诞快乐，天天开心`）
    - `music`：本机 mp3 文件绝对路径（附件若只给了路径，直接用它；用户没给音乐就询问或说明需要 mp3）
-   - 可选：`greeting`（第一行英文祝福，默认 `Merry Christmas`）、`musicTitle`（声音按钮悬停文字，默认 mp3 文件名）、`repo`（自定义仓库名/链接路径）、`photos`（用户提供的照片，最多 7 张；脚本会内嵌进 HTML；照片最好先按人脸居中裁成方形或接近方形，可用 Python Pillow 批量裁剪压到约 360×360）。
+   - 可选：`greeting`（第一行英文祝福，默认 `Merry Christmas`）、`musicTitle`（声音按钮悬停文字，默认 mp3 文件名）、`repo`（自定义仓库名/链接路径）、`photos`（用户提供的照片，最多 7 张）、`musicUrls`（可选，更快的 mp3 直链）。
+   - 处理照片：先用 Read 查看用户上传的每张照片，判断人物/主体位置；用 `python scripts/crop_photos.py --out <目录> --specs "cx,cy,frac;..." 原图1 原图2 ...` 裁成 360×360 方形（`cx,cy` 为主体中心占宽高的 0~1 比例，`frac` 为裁剪边长占短边比例，全图居中可省略 `--specs`）；缺少 Pillow 时 `pip install pillow`。脚本末行输出 `OUTPUTS=p1,p2,...`，把逗号分隔的路径传给 `--photos`。
+   - `--photos` 照片会转 base64 内嵌进 HTML；实测 7 张 360px 压缩图约 180KB，页面仍很轻。
 2. **检查环境**：需要已安装并登录 `gh`（`gh auth status`）和 Node 18+。脚本通过 `gh api` 调 GitHub REST API 上传文件并开启 Pages，不依赖 `git push`（网络只能通 `api.github.com` 时也能发布）。`gh` 未登录时按 `gh auth login` 提示用户在终端登录后重试；缺工具就说明。
 3. **运行脚本**（在 Skill 目录下，或直接给脚本绝对路径）：
 
@@ -32,8 +34,11 @@ https://<github用户名>.github.io/<名字>-merry-christmas-<祝福语拼音>/
      --name "Jadiy" \
      --blessing "圣诞快乐，天天开心" \
      --music "C:/Users/24330/Desktop/薛之谦 - 认真的雪.mp3" \
-     --music-title "认真的雪"
+     --music-title "认真的雪" \
+     --photos "photo1.jpg,photo2.jpg,photo3.jpg"
    ```
+
+   - 可选参数：`--photos "a.jpg,b.jpg"`（最多 7 张照片挂饰，每秒出现 1 张）；`--music-url "https://.../song.mp3"`（GitHub Pages 音频在部分网络较慢时，用更快直链优先播放，失败自动回退 `./music.mp3`）。
 
    - 首次运行会自动在 `scripts/` 下 `npm install pinyin-pro`。
    - 脚本会：生成 `index.html`（替换标题、两行祝福文字、音乐文件名）→ 拷贝 mp3 为 `music.mp3` → 新建公开仓库（或更新同名仓库）→ 推送 → 自动开启 GitHub Pages → 等待构建并验证 URL 可访问。
