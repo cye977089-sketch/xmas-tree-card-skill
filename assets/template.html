@@ -136,6 +136,7 @@ function makeCard(canvas,create){
   const rnd=d=>(rng()-.5)*d,arr=(n,f)=>Array.from({length:n},(_,i)=>f(i));
   let W=0,H=0,ratio=1,portrait,base,mid,span,sky,unit,scale,cosA,sinA,cosP,sinP,sceneTime=0;
   const view={turn:0,tilt:0,zoom:1,bx:-1e3,by:-1e3,force:0,quality:1,film:false,text:__TEXT_JSON__};
+  const photoSrc=__PHOTOS_JSON__;
   const palettes=['#ff87ba','#ffd3e6','#ffb3d9','#fff5f5','#d1cdff','#ff71b8','#e1f8ff','#ffa1c8','#ecc3ff','#ffdbb6','#c5f7ec'];
   const pad=(size)=>{let a=create();a.width=a.height=size;return a};
   const sprites=palettes.map((col,i)=>{
@@ -192,6 +193,16 @@ function makeCard(canvas,create){
     {x:-158,z:64,top:332,len:134,n:11,ph:0,period:6.4,start:1.2},
     {x:162,z:52,top:324,len:126,n:10,ph:2.1,period:6.4,start:4.4}
   ];
+  /* ===== Added: framed photo ornaments hanging on the tree ===== */
+  const photoList=Array.isArray(photoSrc)?photoSrc:[];
+  const photoImgs=photoList.map(src=>{const im=new Image();im.decoding='async';im.src=src;return im});
+  const photoSlots=[
+    {x:0,y:386},{x:-50,y:318},{x:52,y:292},{x:-76,y:222},
+    {x:76,y:186},{x:-52,y:124},{x:62,y:96}
+  ];
+  const PHOTO_START=8.5,PHOTO_STEP=1.0;
+  const photoCache=arr(photoList.length,()=>null);
+  const ORN_W=512,ORN_H=620,ORN_U=200,ORN_CX=256,ORN_CY=350;
 
   function resize(w,h,dpr){
     W=w;H=h;ratio=dpr;portrait=h>=w;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
@@ -566,13 +577,159 @@ function makeCard(canvas,create){
     }
   }
 
+  /* ===== Added: ornate rose-gold frames with pearls and ribbon bow ===== */
+  function buildOrnament(img){
+    const cvs=create();cvs.width=ORN_W;cvs.height=ORN_H;
+    const c=cvs.getContext('2d');
+    c.translate(ORN_CX,ORN_CY);c.scale(ORN_U,ORN_U);
+    c.lineJoin='round';c.lineCap='round';
+    // soft pink-gold aura behind the ornament
+    let aura=c.createRadialGradient(0,0,.68,0,0,1.58);
+    aura.addColorStop(0,'rgba(255,160,205,0)');aura.addColorStop(.72,'rgba(255,150,198,.16)');
+    aura.addColorStop(.88,'rgba(255,213,165,.36)');aura.addColorStop(1,'rgba(255,150,198,0)');
+    c.fillStyle=aura;c.beginPath();c.arc(0,0,1.6,0,T);c.fill();
+    // dark under-shadow
+    c.fillStyle='rgba(8,2,12,.42)';c.beginPath();c.arc(0,.045,1.035,0,T);c.fill();
+    // hanging cord
+    let cord=c.createLinearGradient(-.02,-1.28,.02,-.98);
+    cord.addColorStop(0,'#fff3da');cord.addColorStop(.5,'#ffd49a');cord.addColorStop(1,'#e4a66f');
+    c.strokeStyle=cord;c.lineWidth=.022;c.beginPath();c.moveTo(0,-1.0);c.lineTo(0,-1.29);c.stroke();
+    // ribbon tails
+    for(const side of [-1,1]){
+      c.save();c.scale(side,1);
+      c.beginPath();c.moveTo(.015,-1.13);c.bezierCurveTo(.10,-1.05,.16,-.97,.21,-.85);c.lineTo(.085,-.855);c.bezierCurveTo(.06,-.95,.02,-1.04,0,-1.11);c.closePath();
+      let tg=c.createLinearGradient(.02,-1.12,.18,-.85);
+      tg.addColorStop(0,'#fff1de');tg.addColorStop(.55,'#ffc3d6');tg.addColorStop(1,'#e390b4');
+      c.fillStyle=tg;c.fill();
+      c.strokeStyle='rgba(255,247,235,.55)';c.lineWidth=.012;c.stroke();
+      c.restore();
+    }
+    // satin bow loops
+    for(const side of [-1,1]){
+      c.save();c.scale(side,1);
+      c.beginPath();c.moveTo(.01,-1.14);c.bezierCurveTo(.12,-1.34,.47,-1.38,.44,-1.17);c.bezierCurveTo(.42,-1.01,.16,-1.03,.01,-1.14);c.closePath();
+      let bg=c.createLinearGradient(.02,-1.35,.42,-1.03);
+      bg.addColorStop(0,'#fff6e8');bg.addColorStop(.42,'#ffd0df');bg.addColorStop(1,'#ea98b9');
+      c.fillStyle=bg;c.fill();
+      c.strokeStyle='rgba(255,248,240,.6)';c.lineWidth=.012;c.stroke();
+      c.beginPath();c.moveTo(.06,-1.14);c.quadraticCurveTo(.23,-1.19,.37,-1.15);c.strokeStyle='rgba(190,108,138,.4)';c.lineWidth=.014;c.stroke();
+      c.restore();
+    }
+    // bow knot
+    let kg=c.createRadialGradient(-.02,-1.155,.005,0,-1.13,.075);
+    kg.addColorStop(0,'#fffdf3');kg.addColorStop(.55,'#ffd9a8');kg.addColorStop(1,'#d99b70');
+    c.fillStyle=kg;c.beginPath();c.arc(0,-1.13,.062,0,T);c.fill();
+    // rose-gold outer rim
+    let rim=c.createLinearGradient(-.9,-.92,.92,.92);
+    rim.addColorStop(0,'#fffaef');rim.addColorStop(.2,'#ffdba4');rim.addColorStop(.44,'#f6b6cb');rim.addColorStop(.67,'#c98566');rim.addColorStop(.86,'#ffe7c0');rim.addColorStop(1,'#fff9ec');
+    c.strokeStyle=rim;c.lineWidth=.14;c.beginPath();c.arc(0,0,.93,0,T);c.stroke();
+    c.strokeStyle='rgba(255,231,191,.9)';c.lineWidth=.02;c.beginPath();c.arc(0,0,1.0,0,T);c.stroke();
+    // pearl beading around the rim
+    for(let k=0;k<24;k++){
+      let a=k/24*T-.2,px=C(a)*.985,py=S(a)*.985,rr=.042;
+      let cols=k%3===0?['#fffdf7','#ffd89f','#d6976d']:k%3===1?['#fffcfe','#ffd2e1','#da90aa']:['#fffdf5','#ffe9c7','#eab992'];
+      let pg=c.createRadialGradient(px-rr*.32,py-rr*.36,.002,px,py,rr);
+      pg.addColorStop(0,cols[0]);pg.addColorStop(.55,cols[1]);pg.addColorStop(1,cols[2]);
+      c.fillStyle=pg;c.beginPath();c.arc(px,py,rr,0,T);c.fill();
+    }
+    // photo well & circular photo
+    c.strokeStyle='rgba(70,25,42,.5)';c.lineWidth=.055;c.beginPath();c.arc(0,0,.805,0,T);c.stroke();
+    c.save();
+    c.beginPath();c.arc(0,0,.775,0,T);c.clip();
+    let iw=img.naturalWidth||img.width,ih=img.naturalHeight||img.height,side=Math.min(iw,ih);
+    c.drawImage(img,(iw-side)/2,(ih-side)/2,side,side,-.78,-.78,1.56,1.56);
+    let vg=c.createLinearGradient(0,-.78,0,.78);
+    vg.addColorStop(0,'rgba(255,236,240,.10)');vg.addColorStop(.45,'rgba(255,255,255,0)');vg.addColorStop(1,'rgba(42,7,28,.32)');
+    c.fillStyle=vg;c.fillRect(-.8,-.8,1.6,1.6);
+    let gl=c.createLinearGradient(-.74,-.74,.22,.34);
+    gl.addColorStop(0,'rgba(255,255,255,.30)');gl.addColorStop(.26,'rgba(255,255,255,.12)');gl.addColorStop(.27,'rgba(255,255,255,0)');gl.addColorStop(1,'rgba(255,255,255,0)');
+    c.fillStyle=gl;c.fillRect(-.8,-.8,1.6,1.6);
+    let ir=c.createRadialGradient(0,0,.58,0,0,.78);
+    ir.addColorStop(0,'rgba(255,220,200,0)');ir.addColorStop(1,'rgba(255,210,170,.20)');
+    c.fillStyle=ir;c.beginPath();c.arc(0,0,.78,0,T);c.fill();
+    c.restore();
+    // crisp inner white-gold ring
+    let iring=c.createLinearGradient(-.7,-.7,.7,.7);
+    iring.addColorStop(0,'#fffdf8');iring.addColorStop(.5,'#ffe8c8');iring.addColorStop(1,'#fff6ea');
+    c.strokeStyle=iring;c.lineWidth=.034;c.beginPath();c.arc(0,0,.79,0,T);c.stroke();
+    // crescent glass shine
+    c.strokeStyle='rgba(255,255,255,.48)';c.lineWidth=.042;c.beginPath();c.arc(0,0,.70,-2.62,-1.66);c.stroke();
+    // top metal cap + loop
+    let cap=c.createLinearGradient(-.1,-1.08,.1,-.96);
+    cap.addColorStop(0,'#fff3d8');cap.addColorStop(.45,'#ffd38f');cap.addColorStop(1,'#a96744');
+    c.fillStyle=cap;c.beginPath();c.moveTo(-.095,-.985);c.quadraticCurveTo(-.11,-1.07,0,-1.085);c.quadraticCurveTo(.11,-1.07,.095,-.985);c.closePath();c.fill();
+    c.strokeStyle='rgba(255,247,228,.8)';c.lineWidth=.013;c.stroke();
+    c.strokeStyle='#ffd896';c.lineWidth=.03;c.beginPath();c.arc(0,-1.10,.043,0,T);c.stroke();
+    // bottom crystal drop
+    c.strokeStyle='rgba(255,225,173,.9)';c.lineWidth=.016;c.beginPath();c.moveTo(0,1.0);c.lineTo(0,1.065);c.stroke();
+    let drop=c.createLinearGradient(0,1.07,0,1.30);
+    drop.addColorStop(0,'#fffdf0');drop.addColorStop(.45,'#ffd8e3');drop.addColorStop(1,'#e691b0');
+    c.fillStyle=drop;c.beginPath();c.moveTo(0,1.28);c.bezierCurveTo(.088,1.175,.088,1.085,0,1.068);c.bezierCurveTo(-.088,1.085,-.088,1.175,0,1.28);c.fill();
+    c.strokeStyle='rgba(255,247,232,.85)';c.lineWidth=.014;c.stroke();
+    c.fillStyle='rgba(255,255,255,.8)';c.beginPath();c.arc(-.02,1.145,.017,0,T);c.fill();
+    // fixed glints on the rim
+    function glint(x,y,r,a){c.save();c.translate(x,y);c.rotate(a);c.fillStyle='#fffdf5';c.beginPath();for(let k=0;k<4;k++){c.moveTo(0,-r);c.quadraticCurveTo(r*.14,0,0,r);c.quadraticCurveTo(-r*.14,0,0,-r);c.rotate(PI/2)}c.fill();c.restore()}
+    glint(.70,-.71,.082,-.25);glint(-.74,-.60,.042,.35);
+    return cvs;
+  }
+  function getOrnament(i){
+    if(photoCache[i])return photoCache[i];
+    const im=photoImgs[i];
+    if(!im||!im.complete||!im.naturalWidth)return null;
+    photoCache[i]=buildOrnament(im);return photoCache[i];
+  }
+  function photos(t){
+    if(!photoImgs.length)return;
+    for(let i=0;i<photoImgs.length;i++){
+      const age=t-(PHOTO_START+i*PHOTO_STEP);
+      if(age<0)continue;
+      const s=photoSlots[i%photoSlots.length];
+      const ox=s.x+2.6*S(t*.88+i*1.37)+8*S(view.turn);
+      const oy=s.y+1.4*S(t*1.03+i*1.91);
+      const sx=mid+ox*scale, sy=base-(oy-230)*cosP*scale;
+      const u=clamp(age/.62,0,1);
+      const pop=u>=1?1:1+2.70158*Math.pow(u-1,3)+1.70158*Math.pow(u-1,2);
+      const alpha=ease(0,.24,age);
+      const U=34*scale*Math.max(.02,pop);
+      const rot=.045*S(t+i*1.3)+.02*S(t*1.7+i);
+      // warm halo, pop-in burst and steady twinkles
+      g.save();g.globalCompositeOperation='lighter';
+      const pulse=.5+.5*S(t*1.7+i*1.8);
+      glow(sx,sy,U*2.55,.17+.07*pulse,i%2?0:1);
+      if(age<1.35){
+        const fl=1-ease(0,1.35,age);
+        glow(sx,sy,U*(2.6+1.7*age),fl*.82,2);
+        dot(sparkle,sx,sy,U*(2.35-age*.95),fl*.92);
+        for(let k=0;k<12;k++){
+          const a=k/12*T+i*.63,rd=U*(1.01+1.9*age);
+          const px=sx+C(a)*rd,py=sy+S(a)*rd*(.86+.14*S(k));
+          dot(sprites[k%3===0?9:(k%2?1:6)],px,py,(3.2+2.7*(k%3))*scale*Math.max(.4,1-age*.35),fl*(.55+.45*S(k+t*7)));
+        }
+        g.strokeStyle='rgba(255,229,188,'+(fl*.55)+')';g.lineWidth=Math.max(1,1.5*scale);
+        g.beginPath();g.arc(sx,sy,U*(1.0+1.5*age),0,T);g.stroke();
+      }
+      for(let k=0;k<3;k++){
+        const a=t*.32+i*2.1+k*T/3,rd=U*(1.10+.09*k);
+        const tw=.2+.22*S(t*2.3+k*2.1+i);
+        if(tw>.02)dot(sparkle,sx+C(a)*rd,sy+S(a)*rd,U*(.28+.12*S(t*2.8+i+k)),tw);
+      }
+      g.restore();
+      const orn=getOrnament(i);if(!orn)continue;
+      const dw=ORN_W/ORN_U*U, dh=ORN_H/ORN_U*U;
+      g.save();g.globalCompositeOperation='source-over';g.globalAlpha=alpha;
+      g.translate(sx,sy);g.rotate(rot);
+      g.drawImage(orn,-dw*.5,-dh*(ORN_CY/ORN_H),dw,dh);
+      g.restore();
+    }
+  }
+
   function frame(t){
     sceneTime=t;scale=unit*view.zoom;
     let a=view.turn+.085*Math.max(0,t-5),pitch=.112+view.tilt;
     cosP=C(pitch);sinP=S(pitch);cosA=C(a);sinA=S(a);
     g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';g.drawImage(sky,0,0);
     g.setTransform(ratio,0,0,ratio,0,0);
-    snowfall(t);drawBeads(t);dust(t);blast(t);pine(t);crackers(t);love(t);fireworks(t);gift(t);meteor(t);message(t)
+    snowfall(t);drawBeads(t);dust(t);blast(t);pine(t);photos(t);crackers(t);love(t);fireworks(t);gift(t);meteor(t);message(t)
   }
   return {resize,frame,view}
 }
