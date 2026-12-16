@@ -143,16 +143,28 @@ function getViewer() {
 }
 
 function repoExists(owner, repo) {
-  const r = tryRun('gh', ['repo', 'view', `${owner}/${repo}`, '--json', 'name']);
+  const r = tryRun('gh', ['api', `repos/${owner}/${repo}`, '--jq', '.name']);
   return r.status === 0;
 }
 
 // ---------------------------------------------------------------- render
-function renderCard({ name, blessing, greeting, musicTitle, musicPath, outDir }) {
+function renderCard({ name, blessing, greeting, musicTitle, musicPath, photos, outDir }) {
   const template = fs.readFileSync(TEMPLATE_PATH, 'utf8');
   const safeName = String(name).trim();
   const safeBlessing = String(blessing).replace(/\s*\n+\s*/g, ' ').trim();
   const safeGreeting = String(greeting || 'Merry Christmas').replace(/\s+/g, ' ').trim();
+
+  const photoPaths = (photos || []).map(p => path.resolve(String(p).trim())).filter(Boolean);
+  if (photoPaths.length > 7) fail('At most 7 photos are supported (one photo ornament per second).');
+  const photoData = photoPaths.map(p => {
+    if (!fs.existsSync(p) || !fs.statSync(p).isFile()) fail(`Photo file not found: ${p}`);
+    const ext = path.extname(p).toLowerCase();
+    const mime = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg';
+    if (!['.jpg', '.jpeg', '.png', '.webp'].includes(ext)) fail(`Unsupported photo format: ${p}`);
+    const size = fs.statSync(p).size;
+    if (size > 12 * 1024 * 1024) fail(`Photo is larger than 12 MB, please compress it first: ${p}`);
+    return `data:${mime};base64,${fs.readFileSync(p).toString('base64')}`;
+  });
 
   const lines = [];
   const firstLine = safeName ? `${safeName}, ${safeGreeting}` : safeGreeting;
@@ -163,9 +175,10 @@ function renderCard({ name, blessing, greeting, musicTitle, musicPath, outDir })
   const html = template
     .replace('__TITLE__', () => escapeHtml(`送给 ${safeName || '你'} 的圣诞树 🎄`))
     .replace('__MUSIC_TITLE__', () => escapeHtml(musicTitle || '背景音乐'))
-    .replace('__TEXT_JSON__', () => jsStringLiteral(lines.slice(0, 2)));
+    .replace('__TEXT_JSON__', () => jsStringLiteral(lines.slice(0, 2)))
+    .replace('__PHOTOS_JSON__', () => jsStringLiteral(photoData));
 
-  if (html.includes('__TITLE__') || html.includes('__MUSIC_TITLE__') || html.includes('__TEXT_JSON__')) {
+  if (html.includes('__TITLE__') || html.includes('__MUSIC_TITLE__') || html.includes('__TEXT_JSON__') || html.includes('__PHOTOS_JSON__')) {
     fail('Template placeholder replacement failed');
   }
 
@@ -200,8 +213,11 @@ function uploadRepoFile({ owner, repo, name, filePath }) {
 async function publish({ outDir, owner, repo }) {
   const existed = repoExists(owner, repo);
   if (!existed) {
-    run('gh', ['repo', 'create', `${owner}/${repo}`, '--public',
+    const created = tryRun('gh', ['repo', 'create', `${owner}/${repo}`, '--public',
       '--description', 'Personalized Christmas tree card (generated with xmas-tree-card skill)']);
+    if (created.status !== 0 && !/already exists/i.test((created.stderr || '') + (created.stdout || ''))) {
+      fail('Could not create repository:\n' + ((created.stderr || '') + (created.stdout || '')).slice(-800));
+    }
     await sleep(1500);
   }
   uploadRepoFile({ owner, repo, name: 'index.html', filePath: path.join(outDir, 'index.html') });
@@ -250,13 +266,15 @@ async function main() {
   if (args.help) {
     console.log(`Usage:
   node scripts/create_card.mjs --name <称呼> --blessing <祝福语> --music <xx.mp3>
-      [--greeting "Merry Christmas"] [--music-title <歌名>] [--repo <仓库名>]
-      [--owner <GitHub 用户名>] [--workdir <构建目录>] [--dry-run]
+      [--photos "photo1.jpg,photo2.jpg,..."] [--greeting "Merry Christmas"]
+      [--music-title <歌名>] [--repo <仓库名>] [--owner <GitHub 用户名>]
+      [--workdir <构建目录>] [--dry-run]
 
 Options:
   --name         收礼人称呼，如 Jadiy / 小明（必填）
   --blessing     祝福语，页面第二行（必填）
   --music        本地 mp3 文件路径（必填）
+  --photos       可选，最多 7 张照片，用逗号分隔；上传后每秒出现 1 张挂在圣诞树上
   --greeting     第一行英文祝福，默认 "Merry Christmas"
   --music-title  声音按钮提示文字，默认取 mp3 文件名
   --repo         仓库名（即链接里的路径），默认 <名字>-merry-christmas-<祝福语拼音>
@@ -294,6 +312,7 @@ Options:
     greeting: args.greeting || 'Merry Christmas',
     musicTitle,
     musicPath,
+    photos: args.photos ? String(args.photos).split(',').map(s => s.trim()).filter(Boolean) : [],
   };
 
   if (args.dryRun) {
