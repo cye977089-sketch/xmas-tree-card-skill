@@ -4,6 +4,8 @@
 
 ![preview](docs/preview.png)
 
+![带照片挂饰的预览](docs/preview-photos.png)
+
 ## 特性
 
 - **自由定制**：名字、祝福语、英文祝福、背景音乐全部可填
