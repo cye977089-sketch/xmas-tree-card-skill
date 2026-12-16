@@ -8,6 +8,7 @@
 
 - **自由定制**：名字、祝福语、英文祝福、背景音乐全部可填
 - **丰富的 3D 背景**：礼盒/流星/粒子圣诞树/树顶爱心之外，还有 3D 烟花秀、两侧悬挂的鞭炮串、满屏上升的发光光珠与闪烁光点
+- **照片挂饰（可选）**：传入最多 7 张照片，树成形后每秒出现 1 张，带上玫瑰金珍珠边框、缎带蝴蝶结和底部水晶坠饰，最后全部挂在圣诞树上
 - **任意 mp3**：把本地 `.mp3` 复制为仓库里的 `music.mp3`，页面内循环播放
 - **链接带名字和祝福**：自动生成 `https://<用户名>.github.io/<名字>-merry-christmas-<祝福语拼音>/`
 - **微信直接打开**：纯单文件 HTML + 2D Canvas 粒子动画，手机竖屏自适应，可拖动旋转、缩放
@@ -63,6 +64,13 @@ node scripts/create_card.mjs \
 node scripts/create_card.mjs --name "小明" --blessing "新年快乐，万事如意" --music "song.mp3" --dry-run
 ```
 
+加上最多 7 张照片挂饰（用逗号分隔，建议先裁成方形或主体居中的照片）：
+
+```bash
+node scripts/create_card.mjs --name "小明" --blessing "新年快乐，万事如意" --music "song.mp3" \
+  --photos "photo1.jpg,photo2.jpg,photo3.jpg"
+```
+
 ### 参数
 
 | 参数 | 必填 | 说明 |
@@ -70,6 +78,7 @@ node scripts/create_card.mjs --name "小明" --blessing "新年快乐，万事�
 | `--name` | 是 | 收礼人称呼，显示在第一行开头 `名字, Merry Christmas` |
 | `--blessing` | 是 | 祝福语，显示在第二行（太长会自动缩小字号） |
 | `--music` | 是 | 本地 `.mp3` 文件路径，任意 mp3，≤ 95 MB |
+| `--photos` | 否 | 最多 7 张照片，用英文逗号分隔；页面会每秒出现 1 张挂在圣诞树上，照片内嵌进 HTML（建议单张 ≤ 12 MB，可先压缩/裁剪） |
 | `--greeting` | 否 | 第一行英文祝福，默认 `Merry Christmas` |
 | `--music-title` | 否 | 声音按钮提示文字，默认取 mp3 文件名 |
 | `--repo` | 否 | 自定义仓库名（链接里的路径段），默认 `<名字>-merry-christmas-<祝福语拼音>` |
@@ -105,7 +114,7 @@ xmas-tree-card-skill/
 
 ## 工作原理
 
-1. 读取 `assets/template.html`，替换页面标题、两行祝福文字和链接文案
+1. 读取 `assets/template.html`，替换页面标题、两行祝福文字、链接文案和照片数据（照片会转成 base64 内嵌，无需额外图片文件）
 2. 把用户提供的 mp3 复制为 `music.mp3`
 3. 用 `gh api` 创建公开仓库（或更新已有同名仓库），上传 `index.html` 与 `music.mp3`
 4. 自动开启 GitHub Pages（`main` 分支根目录），轮询构建直到 `built`
