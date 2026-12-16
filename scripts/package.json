@@ -1,0 +1,10 @@
+{
+  "name": "xmas-tree-card-skill-scripts",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Build and publish personalized Christmas tree cards to GitHub Pages",
+  "dependencies": {
+    "pinyin-pro": "^3.29.5"
+  }
+}
