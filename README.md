@@ -74,6 +74,12 @@ node scripts/create_card.mjs --name "小明" --blessing "新年快乐，万事�
   --photos "photo1.jpg,photo2.jpg,photo3.jpg"
 ```
 
+批量裁剪方形照片（可用 `--specs "cx,cy,frac;..."` 指定每张照片的裁剪中心，默认居中裁剪；需要 Pillow）：
+
+```bash
+python scripts/crop_photos.py --out ./cropped --specs "0.48,0.36,0.64;0.45,0.60,0.66" photo1.jpg photo2.jpg
+```
+
 ### 参数
 
 | 参数 | 必填 | 说明 |
@@ -112,6 +118,7 @@ xmas-tree-card-skill/
 ├── SKILL.md                 # Agent 技能说明（触发条件、工作流、参数）
 ├── assets/template.html     # 圣诞树贺卡模板（含 __TITLE__ 等占位符）
 ├── scripts/create_card.mjs  # 生成页面并发布到 GitHub Pages
+├── scripts/crop_photos.py   # 可选：把照片批量裁成方形挂饰图
 ├── scripts/package.json     # 依赖：pinyin-pro
 └── docs/preview.png         # 预览截图
 ```
