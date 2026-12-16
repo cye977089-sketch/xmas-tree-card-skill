@@ -148,7 +148,7 @@ function repoExists(owner, repo) {
 }
 
 // ---------------------------------------------------------------- render
-function renderCard({ name, blessing, greeting, musicTitle, musicPath, photos, outDir }) {
+function renderCard({ name, blessing, greeting, musicTitle, musicPath, musicUrls, photos, outDir }) {
   const template = fs.readFileSync(TEMPLATE_PATH, 'utf8');
   const safeName = String(name).trim();
   const safeBlessing = String(blessing).replace(/\s*\n+\s*/g, ' ').trim();
@@ -172,13 +172,16 @@ function renderCard({ name, blessing, greeting, musicTitle, musicPath, photos, o
   if (safeBlessing) lines.push(safeBlessing);
   if (!lines.length) fail('name / blessing cannot both be empty');
 
+  const extraUrls = (musicUrls || []).map(u => String(u).trim()).filter(Boolean);
+  const musicUrlList = [...new Set([...extraUrls, './music.mp3'])];
   const html = template
     .replace('__TITLE__', () => escapeHtml(`送给 ${safeName || '你'} 的圣诞树 🎄`))
     .replace('__MUSIC_TITLE__', () => escapeHtml(musicTitle || '背景音乐'))
     .replace('__TEXT_JSON__', () => jsStringLiteral(lines.slice(0, 2)))
+    .replace('__MUSIC_URLS_JSON__', () => jsStringLiteral(musicUrlList))
     .replace('__PHOTOS_JSON__', () => jsStringLiteral(photoData));
 
-  if (html.includes('__TITLE__') || html.includes('__MUSIC_TITLE__') || html.includes('__TEXT_JSON__') || html.includes('__PHOTOS_JSON__')) {
+  if (html.includes('__TITLE__') || html.includes('__MUSIC_TITLE__') || html.includes('__TEXT_JSON__') || html.includes('__PHOTOS_JSON__') || html.includes('__MUSIC_URLS_JSON__')) {
     fail('Template placeholder replacement failed');
   }
 
@@ -275,6 +278,7 @@ Options:
   --blessing     祝福语，页面第二行（必填）
   --music        本地 mp3 文件路径（必填）
   --photos       可选，最多 7 张照片，用逗号分隔；上传后每秒出现 1 张挂在圣诞树上
+  --music-url    可选，更快的 mp3 直链（可用英文逗号传多个）；会优先播放，失败或超时自动回退 ./music.mp3
   --greeting     第一行英文祝福，默认 "Merry Christmas"
   --music-title  声音按钮提示文字，默认取 mp3 文件名
   --repo         仓库名（即链接里的路径），默认 <名字>-merry-christmas-<祝福语拼音>
@@ -312,6 +316,7 @@ Options:
     greeting: args.greeting || 'Merry Christmas',
     musicTitle,
     musicPath,
+    musicUrls: args.musicUrl ? String(args.musicUrl).split(',').map(s => s.trim()).filter(Boolean) : [],
     photos: args.photos ? String(args.photos).split(',').map(s => s.trim()).filter(Boolean) : [],
   };
 
