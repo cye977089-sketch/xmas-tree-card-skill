@@ -27,6 +27,7 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke
 #sound[aria-pressed=true] .muted,#sound[aria-pressed=false] .on{display:none}
 #note{position:absolute;font-size:.875rem;text-align:center;padding:9px 14px;top:20px;border-radius:14px;left:50%;transform:translateX(-50%);background:#291627eb;white-space:nowrap}
 @media(max-height:600px){nav{bottom:5px}}
+#song{position:absolute;width:1px;height:1px;left:-10px;bottom:-10px;opacity:.01;pointer-events:none}
 </style></head>
 <body>
 <canvas id="snow" role="img" aria-label="粉雪中，一颗流星从礼盒飞出，点亮一棵爱心圣诞树。"></canvas>
@@ -35,57 +36,139 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke
 <button type="button" id="sound" title="__MUSIC_TITLE__" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="muted" d="m16 10 5 5m0-5-5 5"/><path class="on" d="M16 9q3 3 0 6m3-9q6 6 0 12"/></svg><span id="soundLabel">开启声音</span></button>
 </nav>
 <div id="note" role="status" hidden></div>
-<audio id="song" src="./music.mp3" preload="metadata" loop playsinline webkit-playsinline hidden></audio>
+<audio id="song" preload="auto" loop playsinline webkit-playsinline x5-playsinline x5-video-player-type="h5-page" x5-video-player-fullscreen="false"></audio>
 <script>
 (()=>{
   'use strict';
   const track=document.getElementById('song');
   const scene=document.getElementById('snow');
-  let wanted=true, pending=false, away=false, request=0, started=false;
+  const MUSIC_URLS=(()=>{const raw=__MUSIC_URLS_JSON__;const list=Array.isArray(raw)?raw.filter(Boolean):[];return list.length?list:['./music.mp3']})();
+  let urlIdx=0,failCount=0,wanted=true,pending=false,away=false,request=0,started=false,retryTimer=0,retries=0,probeTimer=0;
   function visible(){return !away&&!document.hidden}
   function changed(){window.dispatchEvent(new Event('noelmusicchange'))}
-  function stop(){
-    ++request;pending=false;track.pause();changed()
+  function clearRetry(){clearTimeout(retryTimer);retryTimer=0}
+  function clearProbe(){clearTimeout(probeTimer);probeTimer=0}
+  function useUrl(i){
+    urlIdx=((i%MUSIC_URLS.length)+MUSIC_URLS.length)%MUSIC_URLS.length;
+    const src=MUSIC_URLS[urlIdx];
+    if(track.getAttribute('src')!==src){
+      track.setAttribute('src',src);
+      try{track.load()}catch(e){}
+      armProbe();
+    }
   }
-  async function start(){
+  function hasNext(){return MUSIC_URLS.length>1}
+  function fallback(){
+    if(!hasNext()||failCount>=MUSIC_URLS.length)return false;
+    failCount++;clearRetry();clearProbe();retries=0;
+    useUrl(urlIdx+1);
+    changed();
+    return true
+  }
+  function armProbe(){
+    clearProbe();
+    if(!hasNext())return;
+    probeTimer=setTimeout(()=>{
+      if(visible()&&!track.error&&track.readyState<2&&track.paused){
+        if(fallback()&&wanted&&visible())start(false);
+      }
+    },3200);
+  }
+  function stop(){
+    ++request;pending=false;clearRetry();try{track.pause()}catch(e){};changed()
+  }
+  function armRetry(){
+    clearRetry();
+    if(retries>=4||!wanted||!visible())return;
+    retries++;
+    retryTimer=setTimeout(()=>{
+      if(!wanted||!visible()||!track.paused)return;
+      try{if(track.error||track.readyState===0)track.load()}catch(e){}
+      start(false);
+    },700*retries);
+  }
+  async function start(fromGesture){
     if(!wanted||!visible())return false;
     if(!track.paused&&!track.ended)return true;
+    if(pending&&!fromGesture)return false;
+    if(track.error&&hasNext())fallback();
     const id=++request;pending=true;
     try{
-      if(track.error)track.load();
-      await track.play();
-      if(!wanted||!visible()){track.pause();return false}
-      if(!track.paused)started=true;
-      return !track.paused
-    }catch(e){return false}
-    finally{if(id===request){pending=false;changed()}}
+      if(track.error){try{track.load()}catch(e){}}
+      try{track.muted=false;track.volume=1}catch(e){}
+      const p=track.play();
+      if(p&&typeof p.then==='function')await p;
+      if(id!==request)return false;
+      pending=false;
+      if(!wanted||!visible()){try{track.pause()}catch(e){};return false}
+      if(!track.paused){started=true;retries=0;clearProbe();changed();return true}
+      armRetry();return false
+    }catch(e){
+      if(id===request)pending=false;
+      if(track.error&&fallback()){
+        setTimeout(()=>{if(wanted&&visible()&&track.paused)start(fromGesture)},80);
+        changed();return false
+      }
+      armRetry();
+      changed();
+      return false
+    }
   }
-  const interactiveStart=()=>{
-    if(wanted&&!pending&&track.paused)start()
-  };
+  function unlock(){
+    if(!wanted||!visible())return;
+    if(track.paused)start(true);
+  }
+  function wxKick(){
+    unlock();
+    try{
+      if(window.WeixinJSBridge&&WeixinJSBridge.invoke){
+        WeixinJSBridge.invoke('getNetworkType',{},()=>setTimeout(unlock,60));
+      }
+    }catch(e){}
+  }
   function refresh(){
-    if(!visible())stop();
-    else if(wanted&&started)interactiveStart()
+    if(!visible()){stop()}
+    else if(wanted&&(started||track.paused)){unlock()}
   }
   window.noelMusic={
     get playing(){return !track.paused&&!track.ended&&!track.error},
     async toggle(){
-      if(this.playing||pending){wanted=false;stop();return false}
-      wanted=true;return start()
+      if(!track.paused&&!track.ended){wanted=false;stop();return false}
+      wanted=true;started=true;
+      const ok=await start(true);
+      if(!ok)changed();
+      return ok
     },
     replay(){
-      if(track.readyState>0)track.currentTime=0;
-      interactiveStart()
+      wanted=true;started=true;
+      if(track.error&&hasNext())fallback();
+      if(track.readyState>0){try{track.currentTime=0}catch(e){}}
+      if(track.paused)start(true);
+      else changed()
     }
   };
-  track.addEventListener('playing',()=>{started=true;changed()});
-  for(let name of ['play','pause','error','ended'])track.addEventListener(name,changed);
-  scene.addEventListener('click',interactiveStart);
+  track.addEventListener('playing',()=>{started=true;pending=false;retries=0;failCount=0;clearRetry();clearProbe();changed()});
+  track.addEventListener('pause',changed);
+  track.addEventListener('waiting',()=>{if(wanted&&visible()&&track.paused)start(false)});
+  track.addEventListener('stalled',()=>{if(wanted&&visible()&&track.paused)start(false)});
+  track.addEventListener('canplay',()=>{if(wanted&&visible()&&track.paused&&started)start(false)});
+  track.addEventListener('ended',()=>{if(wanted){try{track.currentTime=0}catch(e){};start(true)}});
+  track.addEventListener('error',()=>{
+    pending=false;started=false;changed();
+    if(fallback()){if(wanted&&visible())setTimeout(()=>start(false),100)}
+    else armRetry();
+  });
+  // any touch / click on the scene counts as a user gesture that unlocks audio
+  scene.addEventListener('pointerdown',unlock,{passive:true});
+  scene.addEventListener('touchstart',unlock,{passive:true});
+  scene.addEventListener('click',unlock);
   document.addEventListener('visibilitychange',refresh);
   window.addEventListener('pagehide',()=>{away=true;refresh()});
   window.addEventListener('pageshow',()=>{away=false;refresh()});
-  document.addEventListener('WeixinJSBridgeReady',interactiveStart,{once:true});
-  if(window.WeixinJSBridge)interactiveStart();
+  document.addEventListener('WeixinJSBridgeReady',wxKick,{once:true});
+  track.addEventListener('loadedmetadata',()=>{if(wanted&&visible()&&track.paused)armRetry()});
+  useUrl(0);
+  if(window.WeixinJSBridge)wxKick();
 })();
 
 </script>
