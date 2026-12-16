@@ -172,6 +172,27 @@ function makeCard(canvas,create){
   });
   const floor=arr(3450,i=>{let f=rng(),a=f*5+T*(i%4)/4+rnd(.13+1.3*f),r=20+f*294;return{a,r,p:rng()*T,d:rng(),f}});
   const storm=arr(1300,i=>({a:T*rng(),d:rng(),k:rng(),l:rng(),v:rng()}));
+  /* ===== Added: 3D light beads / fireworks / firecrackers data ===== */
+  const beads=arr(250,i=>{let a=T*rng(),r=30+rng()*268,h=rng(),sp=.03+rng()*.085,d=rng(),p=rng()*T;return{a,r,h,sp,d,p,col:i%11,big:i%7===0,tiny:i%3===0}});
+  const FW_START=7.7,FW_PERIOD=11.2,FW_LAUNCH=1.05;
+  const fwPals=[[9,3,1,7],[0,5,1,2],[6,4,3,8],[10,6,3,9]];
+  const fwEvents=[
+    {t:0.40,x:-230,z:35,ay:520,size:1.24,pal:0,n:235,life:2.4},
+    {t:2.10,x:215,z:15,ay:470,size:1.02,pal:1,n:190,life:2.3},
+    {t:3.80,x:-150,z:-45,ay:565,size:.94,pal:2,n:175,life:2.3},
+    {t:5.20,x:265,z:45,ay:435,size:1.02,pal:3,n:190,life:2.2},
+    {t:6.50,x:-290,z:-15,ay:475,size:.9,pal:0,n:165,life:2.1},
+    {t:7.55,x:30,z:-95,ay:585,size:1.0,pal:2,n:185,life:2.1}
+  ];
+  for(const e of fwEvents){
+    e.pal=fwPals[e.pal%fwPals.length];
+    e.parts=arr(e.n,i=>{let u=rng()*2-1,a=T*rng(),s=Math.sqrt(Math.max(0,1-u*u));return{dx:C(a)*s,dy:u,dz:S(a)*s,sp:150+rng()*250,sz:1.5+Math.pow(rng(),1.5)*4.8,col:e.pal[i%e.pal.length],tw:rng()*T,gold:rng()>.72,delay:rng()*.05};});
+  }
+  const crackerStrings=[
+    {x:-158,z:64,top:332,len:134,n:11,ph:0,period:6.4,start:1.2},
+    {x:162,z:52,top:324,len:126,n:10,ph:2.1,period:6.4,start:4.4}
+  ];
+
   function resize(w,h,dpr){
     W=w;H=h;ratio=dpr;portrait=h>=w;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
     span=portrait?Math.min(.546*h,1.096*w,(h-(view.film?45:109))*.623):Math.min(.79*h,.61*w);
@@ -201,7 +222,7 @@ function makeCard(canvas,create){
     for(let i=0;i<n;i++){
       let q=snow[i],d=q.d,x=(q.x*(W+60)+t*(4+d*6)+S(t*.85+q.p)*(4+d*14))%(W+60)-30,y=(q.y*(H+60)+t*q.v)%(H+60)-30;
       dot(sprites[i%6?6:1],x,y,1.8+d*7.8,.3+d*.39+.14*S(q.p+2*t));
-      if(i%41===0)dot(sparkle,x,y,8+12*d,.25+.21*S(q.p+t));
+      if(i%19===0)dot(sparkle,x,y,8+12*d,.25+.21*S(q.p+t));
     }
   }
   function dust(t){
@@ -403,13 +424,155 @@ function makeCard(canvas,create){
     }
     g.restore()
   }
+  
+  /* ===== Added: 3D rising light beads (光珠) ===== */
+  function drawBeads(t){
+    let show=ease(1.1,4.8,t);
+    if(show<=0)return;
+    g.globalCompositeOperation='lighter';
+    for(let i=0;i<beads.length;i++){
+      const b=beads[i];
+      let u=(b.h+t*b.sp)%1;
+      const y=-26+u*590;
+      const ang=b.a+t*(.04+b.d*.08);
+      const rr=b.r*(.82+.18*S(t*.5+b.p));
+      project(C(ang)*rr,y,S(ang)*rr);
+      const fade=ease(0,.09,u)*(1-ease(.84,1,u));
+      const tw=.55+.45*S(b.p+t*(1.5+b.d*2.2));
+      const alpha=show*fade*(.34+b.d*.5)*tw;
+      if(alpha<=.012)continue;
+      const size=(b.tiny?1.5+b.d*2.1:2.2+b.d*4.2)*scale*F;
+      dot(sprites[b.big?9:b.col],X,Y,size,alpha);
+      if(b.big){
+        glow(X,Y,(18+b.d*28)*scale*F,alpha*.62,b.col%4===0?2:1);
+        dot(sparkle,X,Y,(10+b.d*18)*scale*F,alpha*.8);
+        if(i%3===0)glow(X,Y,(46+b.d*52)*scale*F,alpha*.22,b.col%4===0?2:0);
+      }
+    }
+  }
+  /* ===== Added: hanging 3D firecracker strings (鞭炮) ===== */
+  function crackers(t){
+    g.save();
+    for(const s of crackerStrings){
+      const cyc=((t-s.start)%s.period+s.period)%s.period;
+      const active=cyc<2.35;
+      const sway=C(t*.8+s.ph)*3.4,sway2=C(t*1.1+s.ph+1)*1.8;
+      const pts=[];
+      for(let j=0;j<=s.n;j++){
+        const k=j/s.n, yy=s.top-s.len*k, xx=s.x+sway*k+sway2*k*k;
+        project(xx,yy,s.z);
+        pts.push([X,Y,F]);
+      }
+      g.globalCompositeOperation='source-over';
+      g.strokeStyle='rgba(255,206,150,.55)';
+      g.lineWidth=Math.max(1,1.25*scale);
+      g.beginPath();
+      for(let j=0;j<pts.length;j++)j?g.lineTo(pts[j][0],pts[j][1]):g.moveTo(pts[j][0],pts[j][1]);
+      g.stroke();
+      for(let j=0;j<s.n;j++){
+        const p=pts[j],q=pts[j+1];
+        const cx=(p[0]+q[0])/2, cy=(p[1]+q[1])/2, Fd=(p[2]+q[2])/2*scale;
+        const popAt=j*.17+(j%2)*.05;
+        const pa=active?cyc-popAt:-1;
+        const flashing=pa>=0&&pa<.36;
+        const w=8.4*Fd, h=Math.max(6,(p[1]-q[1])*.72);
+        // red halo
+        g.globalCompositeOperation='lighter';
+        glow(cx,cy,21*Fd,.23+(flashing?(1-pa/.36)*.8:0),1);
+        // body
+        g.globalCompositeOperation='source-over';
+        g.save();
+        g.translate(cx,cy);
+        g.rotate(Math.atan2(q[1]-p[1],q[0]-p[0])+PI/2);
+        const grd=g.createLinearGradient(-w/2,0,w/2,0);
+        grd.addColorStop(0,'#9d102b');grd.addColorStop(.42,flashing?'#fff2c0':'#ff4a5f');grd.addColorStop(.72,'#e22443');grd.addColorStop(1,'#8a0c25');
+        g.fillStyle=grd;
+        if(g.roundRect){g.beginPath();g.roundRect(-w/2,-h/2,w,h,w*.34);g.fill();}else g.fillRect(-w/2,-h/2,w,h);
+        g.fillStyle='#ffd884';
+        g.fillRect(-w/2,-h*.14,w,h*.28);
+        g.restore();
+        if(flashing){
+          const fl=1-pa/.36;
+          g.globalCompositeOperation='lighter';
+          glow(cx,cy,60*Fd,fl*.95,2);
+          dot(sparkle,cx,cy,42*Fd,fl);
+          for(let k=0;k<10;k++){
+            const ang=j*1.7+k*T/10+s.ph;
+            const rr=(11+46*(1-Math.pow(1-pa/.36,2)))*Fd;
+            const px=cx+C(ang)*rr, py=cy+S(ang)*rr+pa*22*Fd;
+            dot(sprites[k%2?9:3],px,py,(4+3.8*(k%3))*Fd,fl*(.7+.3*S(k)));
+          }
+        }
+        // floating ember
+        g.globalCompositeOperation='lighter';
+        const ex=cx+C(t*1.4+j+s.ph)*w*.85, ey=cy-h*.35-((t*13+j*7)%22)*Fd*.55;
+        dot(sprites[j%3?9:2],ex,ey,2.3*Fd,.22+.3*S(t*2.8+j*1.3+s.ph));
+      }
+    }
+    g.restore();
+  }
+  /* ===== Added: 3D fireworks ===== */
+  function fireworks(t){
+    const bt=t-FW_START;
+    if(bt<0)return;
+    g.globalCompositeOperation='lighter';
+    for(const e of fwEvents){
+      let age=(bt-e.t)%FW_PERIOD;
+      if(age<0)age+=FW_PERIOD;
+      const lx=e.x*.34, lz=e.z*.34;
+      if(age<FW_LAUNCH){
+        for(let k=7;k>=0;k--){
+          const a=age-k*.05;
+          if(a<0)continue;
+          const p=clamp(a/FW_LAUNCH),ee=p*p*(3-2*p);
+          project(mix(lx,e.x,ee),mix(-34,e.ay,ee),mix(lz,e.z,ee));
+          const fade=.32+.68*(1-k/7);
+          if(k===0){
+            glow(X,Y,48*scale*e.size,.9*fade,2);
+            glow(X,Y,20*scale*e.size,fade,0);
+            dot(sparkle,X,Y,36*scale*e.size,fade);
+          }else{
+            dot(sprites[k%2?9:3],X,Y,(4+5.5*(1-k/7))*scale*F,fade*.78);
+          }
+        }
+        continue;
+      }
+      const b=age-FW_LAUNCH;
+      if(b>e.life)continue;
+      const fade=1-ease(e.life*.58,e.life,b);
+      if(b<.42){
+        project(e.x,e.ay,e.z);
+        const fl=1-ease(0,.42,b);
+        glow(X,Y,245*scale*e.size,fl*.95,2);
+        glow(X,Y,118*scale*e.size,fl*.82,1);
+        dot(sparkle,X,Y,190*scale*e.size,fl);
+      }
+      const parts=e.parts;
+      for(let i=0;i<parts.length;i++){
+        const q=parts[i];
+        if(b<q.delay)continue;
+        const bb=b-q.delay;
+        const r=(q.sp/2.2)*(1-Math.exp(-2.9*bb));
+        const fall=10-26*bb*bb;
+        const tw=.55+.45*S(q.tw+t*16);
+        const alpha=fade*tw*(1-q.delay*8)*(.72+.28*(1-Math.exp(-bb*9)));
+        const size=q.sz*scale*F*(1+bb*.42);
+        if(bb>.05){const r2=(q.sp/2.2)*(1-Math.exp(-2.9*(bb-.055)));project(e.x+q.dx*r2,e.ay+q.dy*r2+10-26*(bb-.055)*(bb-.055),e.z+q.dz*r2);dot(sprites[q.col],X,Y,size*.72,alpha*.34)}
+        project(e.x+q.dx*r,e.ay+q.dy*r+fall,e.z+q.dz*r);
+        dot(sprites[q.col],X,Y,size*1.15,Math.min(1,alpha*1.18));
+        if(i%6===0)glow(X,Y,size*2.4,alpha*.5,2);
+        if(q.gold)dot(sparkle,X,Y,size*3.6,alpha*.7);
+      }
+    }
+  }
+
   function frame(t){
     sceneTime=t;scale=unit*view.zoom;
     let a=view.turn+.085*Math.max(0,t-5),pitch=.112+view.tilt;
     cosP=C(pitch);sinP=S(pitch);cosA=C(a);sinA=S(a);
     g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';g.drawImage(sky,0,0);
     g.setTransform(ratio,0,0,ratio,0,0);
-    snowfall(t);dust(t);blast(t);pine(t);love(t);gift(t);meteor(t);message(t)
+    snowfall(t);drawBeads(t);dust(t);blast(t);pine(t);crackers(t);love(t);fireworks(t);gift(t);meteor(t);message(t)
   }
   return {resize,frame,view}
 }
