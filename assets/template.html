@@ -283,6 +283,9 @@ function makeCard(canvas,create){
     {x:0,y:386},{x:-50,y:318},{x:52,y:292},{x:-76,y:222},
     {x:76,y:186},{x:-52,y:124},{x:62,y:96}
   ];
+  const photoSlots5=[
+    {x:0,y:384},{x:-56,y:302},{x:58,y:272},{x:-72,y:176},{x:72,y:112}
+  ];
   const PHOTO_START=8.5,PHOTO_STEP=1.0;
   const photoCache=arr(photoList.length,()=>null);
   const ORN_W=512,ORN_H=620,ORN_U=200,ORN_CX=256,ORN_CY=350;
@@ -763,10 +766,11 @@ function makeCard(canvas,create){
   }
   function photos(t){
     if(!photoImgs.length)return;
+    const slots=photoImgs.length===5?photoSlots5:photoSlots;
     for(let i=0;i<photoImgs.length;i++){
       const age=t-(PHOTO_START+i*PHOTO_STEP);
       if(age<0)continue;
-      const s=photoSlots[i%photoSlots.length];
+      const s=slots[i%slots.length];
       const ox=s.x+2.6*S(t*.88+i*1.37)+8*S(view.turn);
       const oy=s.y+1.4*S(t*1.03+i*1.91);
       const sx=mid+ox*scale, sy=base-(oy-230)*cosP*scale;
